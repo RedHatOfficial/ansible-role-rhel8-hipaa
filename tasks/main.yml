@@ -4,6 +4,11 @@
   tags:
   - always
 
+- name: Gather the service facts
+  ansible.builtin.service_facts: null
+  tags:
+  - always
+
 - name: Disable the selinuxuser_execheap SELinux Boolean - Ensure python3-libsemanage Installed
   ansible.builtin.package:
     name: python3-libsemanage
@@ -115,6 +120,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80850-1
+  - NIST-800-171-03.04.06
+  - NIST-800-171-03.04.08
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -134,6 +141,8 @@
   tags:
   - CCE-82182-7
   - DISA-STIG-RHEL-08-040000
+  - NIST-800-171-03.04.06
+  - NIST-800-171-03.04.08
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -161,7 +170,8 @@
     state: absent
   tags:
   - CCE-80849-3
-  - NIST-800-171-3.1.13
+  - NIST-800-171-03.04.06
+  - NIST-800-171-03.04.08
   - PCI-DSSv4-2.2
   - PCI-DSSv4-2.2.4
   - disable_strategy
@@ -184,26 +194,31 @@
   tags:
   - always
 
+- name: Gather the service facts
+  ansible.builtin.service_facts: null
+  tags:
+  - always
+
 - name: Disable debug-shell SystemD Service - Disable service debug-shell
   block:
-  - name: Disable debug-shell SystemD Service - Collect systemd Services Present in the System
-    ansible.builtin.command: systemctl -q list-unit-files --type service
-    register: service_exists
-    changed_when: false
-    failed_when: service_exists.rc not in [0, 1]
-    check_mode: false
   - name: Disable debug-shell SystemD Service - Ensure debug-shell.service is Masked
     ansible.builtin.systemd:
       name: debug-shell.service
       state: stopped
       enabled: false
       masked: true
-    when: service_exists.stdout_lines is search("debug-shell.service", multiline=True)
+    when: '"debug-shell.service" in ansible_facts.services'
   - name: Unit Socket Exists - debug-shell.socket
-    ansible.builtin.command: systemctl -q list-unit-files debug-shell.socket
+    ansible.builtin.find:
+      paths:
+      - /etc/systemd/system
+      - /run/systemd/system
+      - /usr/lib/systemd/system
+      - /lib/systemd/system
+      - /usr/local/lib/systemd/system
+      patterns: debug-shell.socket
+      file_type: any
     register: socket_file_exists
-    changed_when: false
-    failed_when: socket_file_exists.rc not in [0, 1]
     check_mode: false
   - name: Disable debug-shell SystemD Service - Disable Socket debug-shell
     ansible.builtin.systemd:
@@ -211,11 +226,10 @@
       enabled: false
       state: stopped
       masked: true
-    when: socket_file_exists.stdout_lines is search("debug-shell.socket", multiline=True)
+    when: socket_file_exists.matched > 0
   tags:
   - CCE-80876-6
   - DISA-STIG-RHEL-08-040180
-  - NIST-800-171-3.4.5
   - NIST-800-53-CM-6
   - disable_strategy
   - low_complexity
@@ -237,24 +251,24 @@
 
 - name: Disable the Automounter - Disable service autofs
   block:
-  - name: Disable the Automounter - Collect systemd Services Present in the System
-    ansible.builtin.command: systemctl -q list-unit-files --type service
-    register: service_exists
-    changed_when: false
-    failed_when: service_exists.rc not in [0, 1]
-    check_mode: false
   - name: Disable the Automounter - Ensure autofs.service is Masked
     ansible.builtin.systemd:
       name: autofs.service
       state: stopped
       enabled: false
       masked: true
-    when: service_exists.stdout_lines is search("autofs.service", multiline=True)
+    when: '"autofs.service" in ansible_facts.services'
   - name: Unit Socket Exists - autofs.socket
-    ansible.builtin.command: systemctl -q list-unit-files autofs.socket
+    ansible.builtin.find:
+      paths:
+      - /etc/systemd/system
+      - /run/systemd/system
+      - /usr/lib/systemd/system
+      - /lib/systemd/system
+      - /usr/local/lib/systemd/system
+      patterns: autofs.socket
+      file_type: any
     register: socket_file_exists
-    changed_when: false
-    failed_when: socket_file_exists.rc not in [0, 1]
     check_mode: false
   - name: Disable the Automounter - Disable Socket autofs
     ansible.builtin.systemd:
@@ -262,11 +276,11 @@
       enabled: false
       state: stopped
       masked: true
-    when: socket_file_exists.stdout_lines is search("autofs.socket", multiline=True)
+    when: socket_file_exists.matched > 0
   tags:
   - CCE-80873-3
   - DISA-STIG-RHEL-08-040070
-  - NIST-800-171-3.4.6
+  - NIST-800-171-03.14.02
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -291,24 +305,24 @@
 
 - name: Disable KDump Kernel Crash Analyzer (kdump) - Disable service kdump
   block:
-  - name: Disable KDump Kernel Crash Analyzer (kdump) - Collect systemd Services Present in the System
-    ansible.builtin.command: systemctl -q list-unit-files --type service
-    register: service_exists
-    changed_when: false
-    failed_when: service_exists.rc not in [0, 1]
-    check_mode: false
   - name: Disable KDump Kernel Crash Analyzer (kdump) - Ensure kdump.service is Masked
     ansible.builtin.systemd:
       name: kdump.service
       state: stopped
       enabled: false
       masked: true
-    when: service_exists.stdout_lines is search("kdump.service", multiline=True)
+    when: '"kdump.service" in ansible_facts.services'
   - name: Unit Socket Exists - kdump.socket
-    ansible.builtin.command: systemctl -q list-unit-files kdump.socket
+    ansible.builtin.find:
+      paths:
+      - /etc/systemd/system
+      - /run/systemd/system
+      - /usr/lib/systemd/system
+      - /lib/systemd/system
+      - /usr/local/lib/systemd/system
+      patterns: kdump.socket
+      file_type: any
     register: socket_file_exists
-    changed_when: false
-    failed_when: socket_file_exists.rc not in [0, 1]
     check_mode: false
   - name: Disable KDump Kernel Crash Analyzer (kdump) - Disable Socket kdump
     ansible.builtin.systemd:
@@ -316,7 +330,7 @@
       enabled: false
       state: stopped
       masked: true
-    when: socket_file_exists.stdout_lines is search("kdump.socket", multiline=True)
+    when: socket_file_exists.matched > 0
   tags:
   - CCE-80878-2
   - DISA-STIG-RHEL-08-010670
@@ -353,6 +367,7 @@
     - '"cronie" in ansible_facts.packages'
   tags:
   - CCE-80875-8
+  - NIST-800-171-03.15.01
   - NIST-800-53-CM-6(a)
   - enable_strategy
   - low_complexity
@@ -373,24 +388,24 @@
 
 - name: Disable xinetd Service - Disable service xinetd
   block:
-  - name: Disable xinetd Service - Collect systemd Services Present in the System
-    ansible.builtin.command: systemctl -q list-unit-files --type service
-    register: service_exists
-    changed_when: false
-    failed_when: service_exists.rc not in [0, 1]
-    check_mode: false
   - name: Disable xinetd Service - Ensure xinetd.service is Masked
     ansible.builtin.systemd:
       name: xinetd.service
       state: stopped
       enabled: false
       masked: true
-    when: service_exists.stdout_lines is search("xinetd.service", multiline=True)
+    when: '"xinetd.service" in ansible_facts.services'
   - name: Unit Socket Exists - xinetd.socket
-    ansible.builtin.command: systemctl -q list-unit-files xinetd.socket
+    ansible.builtin.find:
+      paths:
+      - /etc/systemd/system
+      - /run/systemd/system
+      - /usr/lib/systemd/system
+      - /lib/systemd/system
+      - /usr/local/lib/systemd/system
+      patterns: xinetd.socket
+      file_type: any
     register: socket_file_exists
-    changed_when: false
-    failed_when: socket_file_exists.rc not in [0, 1]
     check_mode: false
   - name: Disable xinetd Service - Disable Socket xinetd
     ansible.builtin.systemd:
@@ -398,10 +413,9 @@
       enabled: false
       state: stopped
       masked: true
-    when: socket_file_exists.stdout_lines is search("xinetd.socket", multiline=True)
+    when: socket_file_exists.matched > 0
   tags:
   - CCE-80888-1
-  - NIST-800-171-3.4.7
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -436,9 +450,8 @@
   - CCE-80872-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030181
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.3.2
-  - NIST-800-171-3.3.6
+  - NIST-800-171-03.03.01
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(g)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-10
@@ -491,8 +504,6 @@
   tags:
   - CCE-80857-6
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(c)
   - NIST-800-53-CM-6(d)
@@ -524,8 +535,6 @@
   tags:
   - CCE-80857-6
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(c)
   - NIST-800-53-CM-6(d)
@@ -561,8 +570,6 @@
   tags:
   - CCE-80857-6
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(c)
   - NIST-800-53-CM-6(d)
@@ -599,8 +606,6 @@
   tags:
   - CCE-80857-6
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(c)
   - NIST-800-53-CM-6(d)
@@ -618,6 +623,7 @@
 
 - name: Reinstall packages of files with incorrect hash
   ansible.builtin.command: '{{ package_manager_reinstall_cmd }} ''{{ item }}'''
+  changed_when: true
   with_items: '{{ list_of_packages.results | map(attribute=''stdout_lines'') | list | unique }}'
   when:
   - high_complexity | bool
@@ -633,8 +639,6 @@
   tags:
   - CCE-80857-6
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(c)
   - NIST-800-53-CM-6(d)
@@ -669,8 +673,6 @@
   tags:
   - CCE-80858-4
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-6(c)
@@ -707,8 +709,6 @@
   tags:
   - CCE-80858-4
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-6(c)
@@ -727,6 +727,7 @@
 
 - name: Correct file permissions with RPM
   ansible.builtin.command: rpm --restore '{{ item }}'
+  changed_when: true
   with_items: '{{ list_of_packages.results | map(attribute=''stdout_lines'') | list | unique }}'
   when:
   - high_complexity | bool
@@ -741,8 +742,6 @@
   tags:
   - CCE-80858-4
   - CJIS-5.10.4.1
-  - NIST-800-171-3.3.8
-  - NIST-800-171-3.4.1
   - NIST-800-53-AU-9(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-6(c)
@@ -936,6 +935,7 @@
 
 - name: Configure System Cryptography Policy - Verify that Crypto Policy is Set (runtime)
   ansible.builtin.command: /usr/bin/update-crypto-policies --set {{ var_system_crypto_policy }}
+  changed_when: true
   when:
   - DISA_STIG_RHEL_08_010020 | bool
   - DISA_STIG_RHEL_08_010270 | bool
@@ -979,8 +979,9 @@
   ansible.builtin.lineinfile:
     dest: /etc/sysconfig/sshd
     state: absent
-    regexp: (?i)^\s*CRYPTO_POLICY.*$
+    regexp: (?i)^\s*CRYPTO_POLICY\s*=.*$
   when:
+  - DISA_STIG_RHEL_08_010287 | bool
   - configure_ssh_crypto_policy | bool
   - disable_strategy | bool
   - low_complexity | bool
@@ -990,6 +991,82 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80939-2
+  - DISA-STIG-RHEL-08-010287
+  - NIST-800-171-03.01.12
+  - NIST-800-172-03.01.05E
+  - NIST-800-172-03.01.06E
+  - NIST-800-53-AC-17(2)
+  - NIST-800-53-AC-17(a)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-MA-4(6)
+  - NIST-800-53-SC-13
+  - PCI-DSS-Req-2.2
+  - PCI-DSSv4-2.2
+  - PCI-DSSv4-2.2.7
+  - configure_ssh_crypto_policy
+  - disable_strategy
+  - low_complexity
+  - medium_disruption
+  - medium_severity
+  - reboot_required
+
+- name: Configure SSH to use System Crypto Policy - Add the Commented CRYPTO_POLICY Directive
+  ansible.builtin.lineinfile:
+    dest: /etc/sysconfig/sshd
+    state: present
+    create: true
+    mode: '0644'
+    line: '# CRYPTO_POLICY='
+  when:
+  - DISA_STIG_RHEL_08_010287 | bool
+  - configure_ssh_crypto_policy | bool
+  - disable_strategy | bool
+  - low_complexity | bool
+  - medium_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-80939-2
+  - DISA-STIG-RHEL-08-010287
+  - NIST-800-171-03.01.12
+  - NIST-800-172-03.01.05E
+  - NIST-800-172-03.01.06E
+  - NIST-800-53-AC-17(2)
+  - NIST-800-53-AC-17(a)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-MA-4(6)
+  - NIST-800-53-SC-13
+  - PCI-DSS-Req-2.2
+  - PCI-DSSv4-2.2
+  - PCI-DSSv4-2.2.7
+  - configure_ssh_crypto_policy
+  - disable_strategy
+  - low_complexity
+  - medium_disruption
+  - medium_severity
+  - reboot_required
+
+- name: Configure SSH to use System Crypto Policy - Restart the SSH Daemon
+  ansible.builtin.systemd:
+    name: sshd.service
+    state: restarted
+  when:
+  - DISA_STIG_RHEL_08_010287 | bool
+  - configure_ssh_crypto_policy | bool
+  - disable_strategy | bool
+  - low_complexity | bool
+  - medium_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - ('sshd.service' in ansible_facts.services)
+  tags:
+  - CCE-80939-2
+  - DISA-STIG-RHEL-08-010287
+  - NIST-800-171-03.01.12
+  - NIST-800-172-03.01.05E
+  - NIST-800-172-03.01.06E
   - NIST-800-53-AC-17(2)
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
@@ -1021,6 +1098,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-81003-6
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - PCI-DSS-Req-6.2
   - PCI-DSSv4-8.2
   - PCI-DSSv4-8.2.8
@@ -1046,6 +1125,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-81003-6
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - PCI-DSS-Req-6.2
   - PCI-DSSv4-8.2
   - PCI-DSSv4-8.2.8
@@ -1059,6 +1140,7 @@
 - name: Make sure that the dconf databases are up-to-date with regards to respective keyfiles - Run dconf update for gdm
   ansible.builtin.command:
     cmd: dconf update
+  changed_when: true
   when:
   - dconf_db_up_to_date | bool
   - high_severity | bool
@@ -1071,6 +1153,8 @@
   - not gdm_db.stat.exists or gdm_keyfiles.files | length > 0 and gdm_keyfiles.files | map(attribute='mtime') | max > gdm_db.stat.mtime
   tags:
   - CCE-81003-6
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - PCI-DSS-Req-6.2
   - PCI-DSSv4-8.2
   - PCI-DSSv4-8.2.8
@@ -1097,6 +1181,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-81003-6
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - PCI-DSS-Req-6.2
   - PCI-DSSv4-8.2
   - PCI-DSSv4-8.2.8
@@ -1122,6 +1208,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-81003-6
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - PCI-DSS-Req-6.2
   - PCI-DSSv4-8.2
   - PCI-DSSv4-8.2.8
@@ -1135,6 +1223,7 @@
 - name: Make sure that the dconf databases are up-to-date with regards to respective keyfiles - Run dconf update for local
   ansible.builtin.command:
     cmd: dconf update
+  changed_when: true
   when:
   - dconf_db_up_to_date | bool
   - high_severity | bool
@@ -1148,6 +1237,8 @@
     > local_db.stat.mtime
   tags:
   - CCE-81003-6
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - PCI-DSS-Req-6.2
   - PCI-DSSv4-8.2
   - PCI-DSSv4-8.2.8
@@ -1178,7 +1269,6 @@
   - '"gdm" in ansible_facts.packages'
   tags:
   - CCE-80772-7
-  - NIST-800-171-3.1.12
   - dconf_gnome_remote_access_credential_prompt
   - low_complexity
   - medium_disruption
@@ -1204,7 +1294,6 @@
   - '"gdm" in ansible_facts.packages'
   tags:
   - CCE-80772-7
-  - NIST-800-171-3.1.12
   - dconf_gnome_remote_access_credential_prompt
   - low_complexity
   - medium_disruption
@@ -1214,6 +1303,7 @@
 
 - name: Dconf Update
   ansible.builtin.command: dconf update
+  changed_when: true
   when:
   - dconf_gnome_remote_access_credential_prompt | bool
   - low_complexity | bool
@@ -1225,7 +1315,6 @@
   - result_ini is changed or result_lineinfile is changed
   tags:
   - CCE-80772-7
-  - NIST-800-171-3.1.12
   - dconf_gnome_remote_access_credential_prompt
   - low_complexity
   - medium_disruption
@@ -1253,7 +1342,6 @@
   - '"gdm" in ansible_facts.packages'
   tags:
   - CCE-80773-5
-  - NIST-800-171-3.1.13
   - NIST-800-53-AC-17(2)
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
@@ -1282,7 +1370,6 @@
   - '"gdm" in ansible_facts.packages'
   tags:
   - CCE-80773-5
-  - NIST-800-171-3.1.13
   - NIST-800-53-AC-17(2)
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
@@ -1295,6 +1382,7 @@
 
 - name: Dconf Update
   ansible.builtin.command: dconf update
+  changed_when: true
   when:
   - dconf_gnome_remote_access_encryption | bool
   - low_complexity | bool
@@ -1306,7 +1394,6 @@
   - result_ini is changed or result_lineinfile is changed
   tags:
   - CCE-80773-5
-  - NIST-800-171-3.1.13
   - NIST-800-53-AC-17(2)
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
@@ -1336,7 +1423,7 @@
   tags:
   - CCE-80790-9
   - CJIS-5.10.4.1
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-11(a)
   - NIST-800-53-CM-11(b)
   - NIST-800-53-CM-5(3)
@@ -1388,7 +1475,6 @@
   tags:
   - CCE-80791-7
   - DISA-STIG-RHEL-08-010371
-  - NIST-800-171-3.4.8
   - NIST-800-53-CM-11(a)
   - NIST-800-53-CM-11(b)
   - NIST-800-53-CM-5(3)
@@ -1414,7 +1500,7 @@
   tags:
   - CCE-80792-5
   - CJIS-5.10.4.1
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-11(a)
   - NIST-800-53-CM-11(b)
   - NIST-800-53-CM-5(3)
@@ -1448,6 +1534,8 @@
     option: gpgcheck
     value: '1'
     no_extra_spaces: true
+    create: false
+    owner: root
   loop: '{{ repo_grep_results.stdout |regex_findall( ''(.+\.repo):\[(.+)\]\n?'' ) if repo_grep_results is not skipped else
     [] }}'
   when:
@@ -1461,7 +1549,7 @@
   tags:
   - CCE-80792-5
   - CJIS-5.10.4.1
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-11(a)
   - NIST-800-53-CM-11(b)
   - NIST-800-53-CM-5(3)
@@ -1490,7 +1578,7 @@
   - CCE-80795-8
   - CJIS-5.10.4.1
   - DISA-STIG-RHEL-08-010019
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-5(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-12
@@ -1524,7 +1612,7 @@
   - CCE-80795-8
   - CJIS-5.10.4.1
   - DISA-STIG-RHEL-08-010019
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-5(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-12
@@ -1556,7 +1644,7 @@
   - CCE-80795-8
   - CJIS-5.10.4.1
   - DISA-STIG-RHEL-08-010019
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-5(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-12
@@ -1589,7 +1677,7 @@
   - CCE-80795-8
   - CJIS-5.10.4.1
   - DISA-STIG-RHEL-08-010019
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-5(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-12
@@ -1615,6 +1703,7 @@
 
 - name: 'Ensure Red Hat GPG Key Installed: Import RedHat GPG key'
   ansible.builtin.command: rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release
+  changed_when: true
   when:
   - DISA_STIG_RHEL_08_010019 | bool
   - ensure_redhat_gpgkey_installed | bool
@@ -1631,7 +1720,7 @@
   - CCE-80795-8
   - CJIS-5.10.4.1
   - DISA-STIG-RHEL-08-010019
-  - NIST-800-171-3.4.8
+  - NIST-800-171-03.14.01
   - NIST-800-53-CM-5(3)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-12
@@ -1665,6 +1754,8 @@
   tags:
   - CCE-88248-0
   - DISA-STIG-needed_rules
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-3
   - PCI-DSSv4-8.3
   - PCI-DSSv4-8.3.4
@@ -1694,6 +1785,8 @@
   tags:
   - CCE-88248-0
   - DISA-STIG-needed_rules
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-3
   - PCI-DSSv4-8.3
   - PCI-DSSv4-8.3.4
@@ -1724,6 +1817,8 @@
   tags:
   - CCE-88248-0
   - DISA-STIG-needed_rules
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-3
   - PCI-DSSv4-8.3
   - PCI-DSSv4-8.3.4
@@ -1753,6 +1848,8 @@
   tags:
   - CCE-88248-0
   - DISA-STIG-needed_rules
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-3
   - PCI-DSSv4-8.3
   - PCI-DSSv4-8.3.4
@@ -1766,6 +1863,7 @@
 - name: Enable authselect - Force authselect Profile Selection
   ansible.builtin.command:
     cmd: authselect select --force "{{ var_authselect_profile }}"
+  changed_when: true
   when:
   - DISA_STIG_needed_rules | bool
   - configure_strategy | bool
@@ -1781,6 +1879,8 @@
   tags:
   - CCE-88248-0
   - DISA-STIG-needed_rules
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-3
   - PCI-DSSv4-8.3
   - PCI-DSSv4-8.3.4
@@ -1791,14 +1891,12 @@
   - medium_severity
   - no_reboot_needed
 
-- name: Disable Ctrl-Alt-Del Burst Action
-  ansible.builtin.lineinfile:
-    dest: /etc/systemd/system.conf
-    state: present
-    regexp: ^CtrlAltDelBurstAction
-    line: CtrlAltDelBurstAction=none
-    create: true
-    mode: 420
+- name: Create the systemd configuration drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system.conf.d
+    state: directory
+    owner: root
+    mode: '0755'
   when:
   - DISA_STIG_RHEL_08_040172 | bool
   - disable_ctrlaltdel_burstaction | bool
@@ -1812,7 +1910,64 @@
   tags:
   - CCE-80784-2
   - DISA-STIG-RHEL-08-040172
-  - NIST-800-171-3.4.5
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-CM-6(a)
+  - disable_ctrlaltdel_burstaction
+  - disable_strategy
+  - high_severity
+  - low_complexity
+  - low_disruption
+  - no_reboot_needed
+
+- name: Disable Ctrl-Alt-Del Burst Action
+  community.general.ini_file:
+    path: /etc/systemd/system.conf.d/55-CtrlAltDel-BurstAction.conf
+    section: Manager
+    option: CtrlAltDelBurstAction
+    value: none
+    create: true
+    mode: 420
+    no_extra_spaces: true
+  when:
+  - DISA_STIG_RHEL_08_040172 | bool
+  - disable_ctrlaltdel_burstaction | bool
+  - disable_strategy | bool
+  - high_severity | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"systemd" in ansible_facts.packages'
+  tags:
+  - CCE-80784-2
+  - DISA-STIG-RHEL-08-040172
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-CM-6(a)
+  - disable_ctrlaltdel_burstaction
+  - disable_strategy
+  - high_severity
+  - low_complexity
+  - low_disruption
+  - no_reboot_needed
+
+- name: Reload systemd configuration
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+  - DISA_STIG_RHEL_08_040172 | bool
+  - disable_ctrlaltdel_burstaction | bool
+  - disable_strategy | bool
+  - high_severity | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"systemd" in ansible_facts.packages'
+  tags:
+  - CCE-80784-2
+  - DISA-STIG-RHEL-08-040172
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-6(a)
@@ -1841,7 +1996,6 @@
   tags:
   - CCE-80785-9
   - DISA-STIG-RHEL-08-040170
-  - NIST-800-171-3.4.5
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - disable_ctrlaltdel_reboot
@@ -1869,8 +2023,6 @@
   - '"grub2-common" in ansible_facts.packages'
   tags:
   - CCE-80826-1
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.4.5
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-2(1)
   - grub2_disable_interactive_boot
@@ -1897,8 +2049,6 @@
   - '"grub2-common" in ansible_facts.packages'
   tags:
   - CCE-80826-1
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.4.5
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-2(1)
   - grub2_disable_interactive_boot
@@ -1910,6 +2060,7 @@
 
 - name: Verify that Interactive Boot is Disabled - Verify that Interactive Boot is Disabled (runtime)
   ansible.builtin.command: /sbin/grubby --update-kernel=ALL --remove-args="systemd.confirm_spawn"
+  changed_when: true
   when:
   - grub2_disable_interactive_boot | bool
   - low_complexity | bool
@@ -1922,8 +2073,6 @@
   - grub_confirm_spawn_changed is changed
   tags:
   - CCE-80826-1
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.4.5
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-2(1)
   - grub2_disable_interactive_boot
@@ -1935,6 +2084,7 @@
 
 - name: Verify that Interactive Boot is Disabled - Regen grub.cfg handle updated GRUB_DISABLE_RECOVERY and confirm_spawn
   ansible.builtin.command: grub2-mkconfig -o  /boot/grub2/grub.cfg
+  changed_when: true
   when:
   - grub2_disable_interactive_boot | bool
   - low_complexity | bool
@@ -1947,8 +2097,6 @@
   - grub_disable_recovery_changed is changed or grub_confirm_spawn_changed is changed
   tags:
   - CCE-80826-1
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.4.5
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-2(1)
   - grub2_disable_interactive_boot
@@ -1976,8 +2124,6 @@
   tags:
   - CCE-80855-0
   - DISA-STIG-RHEL-08-010151
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.4.5
   - NIST-800-53-AC-3
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-2
@@ -2004,8 +2150,6 @@
   tags:
   - CCE-80855-0
   - DISA-STIG-RHEL-08-010151
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.4.5
   - NIST-800-53-AC-3
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-2
@@ -2033,8 +2177,6 @@
   tags:
   - CCE-80855-0
   - DISA-STIG-RHEL-08-010151
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.4.5
   - NIST-800-53-AC-3
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-2
@@ -2053,6 +2195,7 @@
     values:
     - ''
     - -/usr/lib/systemd/systemd-sulogin-shell rescue
+    mode: '0644'
   loop: '{{ rescue_service_remediation_target_file }}'
   when:
   - DISA_STIG_RHEL_08_010151 | bool
@@ -2066,8 +2209,6 @@
   tags:
   - CCE-80855-0
   - DISA-STIG-RHEL-08-010151
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.4.5
   - NIST-800-53-AC-3
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-2
@@ -2097,8 +2238,8 @@
   - CJIS-5.5.2
   - DISA-STIG-RHEL-08-020331
   - DISA-STIG-RHEL-08-020332
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-5(1)(a)
   - NIST-800-53-IA-5(c)
@@ -2135,22 +2276,28 @@
       - authselect integrity check passed
   - name: Prevent Login to Accounts With Empty Password - Get authselect current features
     ansible.builtin.shell:
-      cmd: authselect current | tail -n+3 | awk '{ print $2 }'
+      cmd: 'set -o pipefail
+
+        authselect current | tail -n+3 | awk ''{ print $2 }'''
+      executable: /bin/bash
     register: result_authselect_features
     changed_when: false
     check_mode: false
+    failed_when: false
     when:
     - result_authselect_check_cmd is success
   - name: Prevent Login to Accounts With Empty Password - Ensure "without-nullok" feature is enabled using authselect tool
     ansible.builtin.command:
       cmd: authselect enable-feature without-nullok
     register: result_authselect_enable_feature_cmd
+    changed_when: true
     when:
     - result_authselect_check_cmd is success
     - result_authselect_features.stdout is not search("without-nullok")
   - name: Prevent Login to Accounts With Empty Password - Ensure authselect changes are applied
     ansible.builtin.command:
       cmd: authselect apply-changes -b
+    changed_when: true
     when:
     - result_authselect_enable_feature_cmd is not skipped
     - result_authselect_enable_feature_cmd is success
@@ -2170,8 +2317,8 @@
   - CJIS-5.5.2
   - DISA-STIG-RHEL-08-020331
   - DISA-STIG-RHEL-08-020332
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-5(1)(a)
   - NIST-800-53-IA-5(c)
@@ -2208,8 +2355,8 @@
   - CJIS-5.5.2
   - DISA-STIG-RHEL-08-020331
   - DISA-STIG-RHEL-08-020332
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-5(1)(a)
   - NIST-800-53-IA-5(c)
@@ -2238,8 +2385,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80840-2
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.6
   - NIST-800-53-CM-6(a)
   - NIST-800-53-IA-2
   - PCI-DSSv4-8.6
@@ -2266,8 +2411,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80856-8
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
   - NIST-800-53-AC-6
   - NIST-800-53-CM-6(a)
   - low_complexity
@@ -2292,8 +2435,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80864-2
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
   - NIST-800-53-AC-6
   - NIST-800-53-CM-6(a)
   - PCI-DSSv4-8.6
@@ -2321,7 +2462,12 @@
   tags:
   - CCE-80800-6
   - CJIS-5.5.2.2
-  - NIST-800-171-3.4.5
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-7.1
@@ -2351,7 +2497,12 @@
   tags:
   - CCE-80800-6
   - CJIS-5.5.2.2
-  - NIST-800-171-3.4.5
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-7.1
@@ -2383,7 +2534,12 @@
   tags:
   - CCE-80800-6
   - CJIS-5.5.2.2
-  - NIST-800-171-3.4.5
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-7.1
@@ -2412,7 +2568,12 @@
   tags:
   - CCE-80805-5
   - CJIS-5.5.2.2
-  - NIST-800-171-3.4.5
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-7.1
@@ -2442,7 +2603,12 @@
   tags:
   - CCE-80805-5
   - CJIS-5.5.2.2
-  - NIST-800-171-3.4.5
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-7.1
@@ -2474,7 +2640,12 @@
   tags:
   - CCE-80805-5
   - CJIS-5.5.2.2
-  - NIST-800-171-3.4.5
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-7.1
@@ -2534,7 +2705,10 @@
   tags:
   - CCE-80835-2
   - DISA-STIG-RHEL-08-040080
-  - NIST-800-171-3.1.21
+  - NIST-800-171-03.05.02
+  - NIST-800-171-03.14.02
+  - NIST-800-172-03.05.01E
+  - NIST-800-172-03.05.03E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -2566,7 +2740,10 @@
   tags:
   - CCE-80835-2
   - DISA-STIG-RHEL-08-040080
-  - NIST-800-171-3.1.21
+  - NIST-800-171-03.05.02
+  - NIST-800-171-03.14.02
+  - NIST-800-172-03.05.01E
+  - NIST-800-172-03.05.03E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -2598,7 +2775,6 @@
   tags:
   - CCE-80913-7
   - DISA-STIG-RHEL-08-010375
-  - NIST-800-171-3.1.5
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - disable_strategy
@@ -2610,7 +2786,10 @@
 
 - name: Restrict Access to Kernel Message Buffer - Find all files that contain kernel.dmesg_restrict
   ansible.builtin.shell:
-    cmd: find -L {{ sysctl_paths | join(" ") }} -type f -name '*.conf' | xargs grep -HP '^\s*kernel.dmesg_restrict\s*=\s*.*$'
+    cmd: 'set -o pipefail
+
+      find -L {{ sysctl_paths | join(" ") }} -type f -name ''*.conf'' | xargs grep -HP ''^\s*kernel.dmesg_restrict\s*=\s*.*$'''
+    executable: /bin/bash
   register: find_all_values
   check_mode: false
   changed_when: false
@@ -2627,7 +2806,6 @@
   tags:
   - CCE-80913-7
   - DISA-STIG-RHEL-08-010375
-  - NIST-800-171-3.1.5
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - disable_strategy
@@ -2639,7 +2817,10 @@
 
 - name: Restrict Access to Kernel Message Buffer - Find all files that set kernel.dmesg_restrict to correct value
   ansible.builtin.shell:
-    cmd: find -L {{ sysctl_paths | join(" ") }} -type f -name '*.conf' | xargs grep -HP '^\s*kernel.dmesg_restrict\s*=\s*1$'
+    cmd: 'set -o pipefail
+
+      find -L {{ sysctl_paths | join(" ") }} -type f -name ''*.conf'' | xargs grep -HP ''^\s*kernel.dmesg_restrict\s*=\s*1$'''
+    executable: /bin/bash
   register: find_correct_value
   check_mode: false
   changed_when: false
@@ -2656,7 +2837,6 @@
   tags:
   - CCE-80913-7
   - DISA-STIG-RHEL-08-010375
-  - NIST-800-171-3.1.5
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - disable_strategy
@@ -2686,7 +2866,6 @@
   tags:
   - CCE-80913-7
   - DISA-STIG-RHEL-08-010375
-  - NIST-800-171-3.1.5
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - disable_strategy
@@ -2696,13 +2875,10 @@
   - reboot_required
   - sysctl_kernel_dmesg_restrict
 
-- name: Restrict Access to Kernel Message Buffer - Comment out any occurrences of kernel.dmesg_restrict from /etc/sysctl.conf
-  ansible.builtin.replace:
-    path: '{{ item }}'
-    regexp: ^[\s]*kernel.dmesg_restrict
-    replace: '#kernel.dmesg_restrict'
-  with_fileglob:
-  - /etc/sysctl.conf
+- name: Restrict Access to Kernel Message Buffer - Check if /etc/sysctl.conf exists
+  ansible.builtin.stat:
+    path: /etc/sysctl.conf
+  register: sysctl_conf_stat
   when:
   - DISA_STIG_RHEL_08_010375 | bool
   - disable_strategy | bool
@@ -2715,7 +2891,33 @@
   tags:
   - CCE-80913-7
   - DISA-STIG-RHEL-08-010375
-  - NIST-800-171-3.1.5
+  - NIST-800-53-SI-11(a)
+  - NIST-800-53-SI-11(b)
+  - disable_strategy
+  - low_complexity
+  - low_severity
+  - medium_disruption
+  - reboot_required
+  - sysctl_kernel_dmesg_restrict
+
+- name: Restrict Access to Kernel Message Buffer - Comment out any occurrences of kernel.dmesg_restrict from /etc/sysctl.conf
+  ansible.builtin.replace:
+    path: /etc/sysctl.conf
+    regexp: ^[\s]*kernel.dmesg_restrict
+    replace: '#kernel.dmesg_restrict'
+  when:
+  - DISA_STIG_RHEL_08_010375 | bool
+  - disable_strategy | bool
+  - low_complexity | bool
+  - low_severity | bool
+  - medium_disruption | bool
+  - reboot_required | bool
+  - sysctl_kernel_dmesg_restrict | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - sysctl_conf_stat.stat.exists
+  tags:
+  - CCE-80913-7
+  - DISA-STIG-RHEL-08-010375
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - disable_strategy
@@ -2744,7 +2946,6 @@
   tags:
   - CCE-80913-7
   - DISA-STIG-RHEL-08-010375
-  - NIST-800-171-3.1.5
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - disable_strategy
@@ -2770,6 +2971,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - PCI-DSSv4-3.3
@@ -2784,7 +2987,10 @@
 
 - name: Disable Core Dumps for SUID programs - Find all files that contain fs.suid_dumpable
   ansible.builtin.shell:
-    cmd: find -L {{ sysctl_paths | join(" ") }} -type f -name '*.conf' | xargs grep -HP '^\s*fs.suid_dumpable\s*=\s*.*$'
+    cmd: 'set -o pipefail
+
+      find -L {{ sysctl_paths | join(" ") }} -type f -name ''*.conf'' | xargs grep -HP ''^\s*fs.suid_dumpable\s*=\s*.*$'''
+    executable: /bin/bash
   register: find_all_values
   check_mode: false
   changed_when: false
@@ -2799,6 +3005,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - PCI-DSSv4-3.3
@@ -2813,7 +3021,10 @@
 
 - name: Disable Core Dumps for SUID programs - Find all files that set fs.suid_dumpable to correct value
   ansible.builtin.shell:
-    cmd: find -L {{ sysctl_paths | join(" ") }} -type f -name '*.conf' | xargs grep -HP '^\s*fs.suid_dumpable\s*=\s*0$'
+    cmd: 'set -o pipefail
+
+      find -L {{ sysctl_paths | join(" ") }} -type f -name ''*.conf'' | xargs grep -HP ''^\s*fs.suid_dumpable\s*=\s*0$'''
+    executable: /bin/bash
   register: find_correct_value
   check_mode: false
   changed_when: false
@@ -2828,6 +3039,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - PCI-DSSv4-3.3
@@ -2858,6 +3071,36 @@
     | length
   tags:
   - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-53-SI-11(a)
+  - NIST-800-53-SI-11(b)
+  - PCI-DSSv4-3.3
+  - PCI-DSSv4-3.3.1
+  - PCI-DSSv4-3.3.1.1
+  - disable_strategy
+  - low_complexity
+  - medium_disruption
+  - medium_severity
+  - reboot_required
+  - sysctl_fs_suid_dumpable
+
+- name: Disable Core Dumps for SUID programs - Check if /etc/sysctl.conf exists
+  ansible.builtin.stat:
+    path: /etc/sysctl.conf
+  register: sysctl_conf_stat
+  when:
+  - disable_strategy | bool
+  - low_complexity | bool
+  - medium_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - sysctl_fs_suid_dumpable | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - PCI-DSSv4-3.3
@@ -2872,11 +3115,9 @@
 
 - name: Disable Core Dumps for SUID programs - Comment out any occurrences of fs.suid_dumpable from /etc/sysctl.conf
   ansible.builtin.replace:
-    path: '{{ item }}'
+    path: /etc/sysctl.conf
     regexp: ^[\s]*fs.suid_dumpable
     replace: '#fs.suid_dumpable'
-  with_fileglob:
-  - /etc/sysctl.conf
   when:
   - disable_strategy | bool
   - low_complexity | bool
@@ -2885,8 +3126,11 @@
   - reboot_required | bool
   - sysctl_fs_suid_dumpable | bool
   - '"kernel-core" in ansible_facts.packages'
+  - sysctl_conf_stat.stat.exists
   tags:
   - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - PCI-DSSv4-3.3
@@ -2916,6 +3160,8 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80912-9
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-SI-11(a)
   - NIST-800-53-SI-11(b)
   - PCI-DSSv4-3.3
@@ -2942,7 +3188,6 @@
   - ( "kernel-core" in ansible_facts.packages and ansible_architecture == "x86_64" )
   tags:
   - CCE-80914-5
-  - NIST-800-171-3.1.7
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-39
   - low_complexity
@@ -2968,7 +3213,6 @@
   - ( "kernel-core" in ansible_facts.packages and ansible_architecture == "x86_64" )
   tags:
   - CCE-80914-5
-  - NIST-800-171-3.1.7
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-39
   - low_complexity
@@ -2980,6 +3224,7 @@
 
 - name: Update grub defaults and the bootloader menu
   ansible.builtin.command: /sbin/grubby --update-kernel=ALL --remove-args="noexec"
+  changed_when: true
   when:
   - low_complexity | bool
   - low_disruption | bool
@@ -2991,7 +3236,6 @@
   - (grubby_info.stdout is search('noexec')) or ((etc_default_grub['content'] | b64decode) is search('noexec'))
   tags:
   - CCE-80914-5
-  - NIST-800-171-3.1.7
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-39
   - low_complexity
@@ -3019,7 +3263,9 @@
   tags:
   - CCE-80916-0
   - DISA-STIG-RHEL-08-010430
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-30
   - NIST-800-53-SC-30(2)
@@ -3036,7 +3282,10 @@
 
 - name: Enable Randomized Layout of Virtual Address Space - Find all files that contain kernel.randomize_va_space
   ansible.builtin.shell:
-    cmd: find -L {{ sysctl_paths | join(" ") }} -type f -name '*.conf' | xargs grep -HP '^\s*kernel.randomize_va_space\s*=\s*.*$'
+    cmd: 'set -o pipefail
+
+      find -L {{ sysctl_paths | join(" ") }} -type f -name ''*.conf'' | xargs grep -HP ''^\s*kernel.randomize_va_space\s*=\s*.*$'''
+    executable: /bin/bash
   register: find_all_values
   check_mode: false
   changed_when: false
@@ -3053,7 +3302,9 @@
   tags:
   - CCE-80916-0
   - DISA-STIG-RHEL-08-010430
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-30
   - NIST-800-53-SC-30(2)
@@ -3070,7 +3321,10 @@
 
 - name: Enable Randomized Layout of Virtual Address Space - Find all files that set kernel.randomize_va_space to correct value
   ansible.builtin.shell:
-    cmd: find -L {{ sysctl_paths | join(" ") }} -type f -name '*.conf' | xargs grep -HP '^\s*kernel.randomize_va_space\s*=\s*2$'
+    cmd: 'set -o pipefail
+
+      find -L {{ sysctl_paths | join(" ") }} -type f -name ''*.conf'' | xargs grep -HP ''^\s*kernel.randomize_va_space\s*=\s*2$'''
+    executable: /bin/bash
   register: find_correct_value
   check_mode: false
   changed_when: false
@@ -3087,7 +3341,9 @@
   tags:
   - CCE-80916-0
   - DISA-STIG-RHEL-08-010430
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-30
   - NIST-800-53-SC-30(2)
@@ -3123,7 +3379,42 @@
   tags:
   - CCE-80916-0
   - DISA-STIG-RHEL-08-010430
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-SC-30
+  - NIST-800-53-SC-30(2)
+  - PCI-DSS-Req-2.2.1
+  - PCI-DSSv4-3.3
+  - PCI-DSSv4-3.3.1
+  - PCI-DSSv4-3.3.1.1
+  - disable_strategy
+  - low_complexity
+  - medium_disruption
+  - medium_severity
+  - reboot_required
+  - sysctl_kernel_randomize_va_space
+
+- name: Enable Randomized Layout of Virtual Address Space - Check if /etc/sysctl.conf exists
+  ansible.builtin.stat:
+    path: /etc/sysctl.conf
+  register: sysctl_conf_stat
+  when:
+  - DISA_STIG_RHEL_08_010430 | bool
+  - disable_strategy | bool
+  - low_complexity | bool
+  - medium_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - sysctl_kernel_randomize_va_space | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-80916-0
+  - DISA-STIG-RHEL-08-010430
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-30
   - NIST-800-53-SC-30(2)
@@ -3141,11 +3432,9 @@
 - name: Enable Randomized Layout of Virtual Address Space - Comment out any occurrences of kernel.randomize_va_space from
     /etc/sysctl.conf
   ansible.builtin.replace:
-    path: '{{ item }}'
+    path: /etc/sysctl.conf
     regexp: ^[\s]*kernel.randomize_va_space
     replace: '#kernel.randomize_va_space'
-  with_fileglob:
-  - /etc/sysctl.conf
   when:
   - DISA_STIG_RHEL_08_010430 | bool
   - disable_strategy | bool
@@ -3155,10 +3444,13 @@
   - reboot_required | bool
   - sysctl_kernel_randomize_va_space | bool
   - '"kernel-core" in ansible_facts.packages'
+  - sysctl_conf_stat.stat.exists
   tags:
   - CCE-80916-0
   - DISA-STIG-RHEL-08-010430
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-30
   - NIST-800-53-SC-30(2)
@@ -3192,7 +3484,9 @@
   tags:
   - CCE-80916-0
   - DISA-STIG-RHEL-08-010430
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
+  - NIST-800-172-03.14.14E
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-30
   - NIST-800-53-SC-30(2)
@@ -3224,8 +3518,10 @@
   - '"grub2-common" in ansible_facts.packages'
   tags:
   - CCE-80827-9
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - PCI-DSSv4-1.2
@@ -3254,8 +3550,10 @@
   - '"grub2-common" in ansible_facts.packages'
   tags:
   - CCE-80827-9
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - PCI-DSSv4-1.2
@@ -3282,8 +3580,10 @@
   - '"grub2-common" in ansible_facts.packages'
   tags:
   - CCE-80827-9
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - PCI-DSSv4-1.2
@@ -3310,8 +3610,10 @@
   - '"grub2-common" in ansible_facts.packages'
   tags:
   - CCE-80827-9
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - PCI-DSSv4-1.2
@@ -3339,8 +3641,10 @@
   - result_grub2_cfg_present.stat.exists
   tags:
   - CCE-80827-9
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - PCI-DSSv4-1.2
@@ -3368,8 +3672,10 @@
   - result_default_grub_present.stat.exists
   tags:
   - CCE-80827-9
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - PCI-DSSv4-1.2
@@ -3381,6 +3687,39 @@
   - no_reboot_needed
   - restrict_strategy
 
+- name: Check the current permissions of /etc/selinux/config to preserve them
+  ansible.builtin.stat:
+    path: /etc/selinux/config
+  register: kvp_mode_stat
+  when:
+  - DISA_STIG_RHEL_08_010450 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - selinux_policytype | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-80868-3
+  - DISA-STIG-RHEL-08-010450
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-53-AC-3
+  - NIST-800-53-AC-3(3)(a)
+  - NIST-800-53-AU-9
+  - NIST-800-53-SC-7(21)
+  - PCI-DSSv4-1.2
+  - PCI-DSSv4-1.2.6
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - selinux_policytype
+
 - name: Configure SELinux Policy
   block:
   - name: Check for duplicate values
@@ -3388,6 +3727,7 @@
       path: /etc/selinux/config
       create: true
       regexp: (?i)^SELINUXTYPE=
+      mode: '{{ kvp_mode_stat.stat.mode if kvp_mode_stat.stat.exists else ''0644'' }}'
       state: absent
     check_mode: true
     changed_when: false
@@ -3397,6 +3737,7 @@
       path: /etc/selinux/config
       create: true
       regexp: (?i)^SELINUXTYPE=
+      mode: '{{ kvp_mode_stat.stat.mode if kvp_mode_stat.stat.exists else ''0644'' }}'
       state: absent
     when: dupes.found is defined and dupes.found > 1
   - name: Insert correct line to /etc/selinux/config
@@ -3404,6 +3745,7 @@
       path: /etc/selinux/config
       create: true
       regexp: (?i)^SELINUXTYPE=
+      mode: '{{ kvp_mode_stat.stat.mode if kvp_mode_stat.stat.exists else ''0644'' }}'
       line: SELINUXTYPE={{ var_selinux_policy_name }}
       state: present
   when:
@@ -3418,8 +3760,10 @@
   tags:
   - CCE-80868-3
   - DISA-STIG-RHEL-08-010450
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - NIST-800-53-AU-9
@@ -3444,15 +3788,17 @@
   - high_severity | bool
   - low_complexity | bool
   - low_disruption | bool
-  - no_reboot_needed | bool
+  - reboot_required | bool
   - restrict_strategy | bool
   - selinux_state | bool
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80869-1
   - DISA-STIG-RHEL-08-010170
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - NIST-800-53-AU-9
@@ -3462,7 +3808,7 @@
   - high_severity
   - low_complexity
   - low_disruption
-  - no_reboot_needed
+  - reboot_required
   - restrict_strategy
   - selinux_state
 
@@ -3473,6 +3819,7 @@
       path: /etc/selinux/config
       create: true
       regexp: (?i)^SELINUX=
+      mode: '0644'
       state: absent
     check_mode: true
     changed_when: false
@@ -3482,6 +3829,7 @@
       path: /etc/selinux/config
       create: true
       regexp: (?i)^SELINUX=
+      mode: '0644'
       state: absent
     when: dupes.found is defined and dupes.found > 1
   - name: Insert correct line to /etc/selinux/config
@@ -3489,6 +3837,7 @@
       path: /etc/selinux/config
       create: true
       regexp: (?i)^SELINUX=
+      mode: '0644'
       line: SELINUX={{ var_selinux_state }}
       state: present
   when:
@@ -3496,15 +3845,17 @@
   - high_severity | bool
   - low_complexity | bool
   - low_disruption | bool
-  - no_reboot_needed | bool
+  - reboot_required | bool
   - restrict_strategy | bool
   - selinux_state | bool
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80869-1
   - DISA-STIG-RHEL-08-010170
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - NIST-800-53-AU-9
@@ -3514,7 +3865,7 @@
   - high_severity
   - low_complexity
   - low_disruption
-  - no_reboot_needed
+  - reboot_required
   - restrict_strategy
   - selinux_state
 
@@ -3530,7 +3881,7 @@
   - high_severity | bool
   - low_complexity | bool
   - low_disruption | bool
-  - no_reboot_needed | bool
+  - reboot_required | bool
   - restrict_strategy | bool
   - selinux_state | bool
   - '"kernel-core" in ansible_facts.packages'
@@ -3538,8 +3889,10 @@
   tags:
   - CCE-80869-1
   - DISA-STIG-RHEL-08-010170
-  - NIST-800-171-3.1.2
-  - NIST-800-171-3.7.2
+  - NIST-800-171-03.01.02
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
   - NIST-800-53-AC-3
   - NIST-800-53-AC-3(3)(a)
   - NIST-800-53-AU-9
@@ -3549,7 +3902,7 @@
   - high_severity
   - low_complexity
   - low_disruption
-  - no_reboot_needed
+  - reboot_required
   - restrict_strategy
   - selinux_state
 
@@ -3768,10 +4121,16 @@
   - restrict_strategy
 
 - name: Disable telnet Service - Collect systemd Socket Units Present in the System
-  ansible.builtin.command:
-    cmd: systemctl -q list-unit-files --type socket
+  ansible.builtin.find:
+    paths:
+    - /etc/systemd/system
+    - /run/systemd/system
+    - /usr/lib/systemd/system
+    - /lib/systemd/system
+    - /usr/local/lib/systemd/system
+    patterns: telnet.socket
+    file_type: any
   register: result_systemd_unit_files
-  changed_when: false
   check_mode: false
   when:
   - disable_strategy | bool
@@ -3783,8 +4142,6 @@
   - ( "telnet-server" in ansible_facts.packages and "kernel-core" in ansible_facts.packages )
   tags:
   - CCE-80887-3
-  - NIST-800-171-3.1.13
-  - NIST-800-171-3.4.7
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -3810,11 +4167,9 @@
   - no_reboot_needed | bool
   - service_telnet_disabled | bool
   - ( "telnet-server" in ansible_facts.packages and "kernel-core" in ansible_facts.packages )
-  - result_systemd_unit_files.stdout_lines is search("telnet.socket")
+  - result_systemd_unit_files.matched > 0
   tags:
   - CCE-80887-3
-  - NIST-800-171-3.1.13
-  - NIST-800-171-3.4.7
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
   - NIST-800-53-CM-7(b)
@@ -3867,7 +4222,6 @@
   tags:
   - CCE-83405-1
   - CJIS-5.5.6
-  - NIST-800-171-3.1.11
   - NIST-800-53-AC-12
   - NIST-800-53-AC-17(a)
   - NIST-800-53-AC-2(5)
@@ -3922,7 +4276,9 @@
   tags:
   - CCE-80786-7
   - CJIS-5.5.6
-  - NIST-800-171-3.1.12
+  - NIST-800-171-03.04.02
+  - NIST-800-171-03.15.01
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-17(a)
   - NIST-800-53-AC-3
   - NIST-800-53-CM-6(a)
@@ -3981,8 +4337,6 @@
   tags:
   - CCE-80894-9
   - CJIS-5.5.6
-  - NIST-800-171-3.1.13
-  - NIST-800-171-3.5.4
   - NIST-800-53-AC-17(2)
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
@@ -4036,7 +4390,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80895-6
-  - NIST-800-171-3.1.12
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
@@ -4091,8 +4444,7 @@
   - CCE-80896-4
   - CJIS-5.5.6
   - DISA-STIG-RHEL-08-020330
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
+  - NIST-800-171-03.15.01
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
@@ -4149,7 +4501,9 @@
   tags:
   - CCE-80897-2
   - DISA-STIG-RHEL-08-010522
-  - NIST-800-171-3.1.12
+  - NIST-800-171-03.04.02
+  - NIST-800-171-03.15.01
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
@@ -4203,7 +4557,6 @@
   tags:
   - CCE-80898-0
   - DISA-STIG-RHEL-08-010521
-  - NIST-800-171-3.1.12
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
@@ -4258,8 +4611,9 @@
   - CCE-80901-2
   - CJIS-5.5.6
   - DISA-STIG-RHEL-08-010550
-  - NIST-800-171-3.1.1
-  - NIST-800-171-3.1.5
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.01.06
+  - NIST-800-171-03.01.07
   - NIST-800-53-AC-17(a)
   - NIST-800-53-AC-6(2)
   - NIST-800-53-CM-6(a)
@@ -4320,7 +4674,7 @@
   - CCE-80903-8
   - CJIS-5.5.6
   - DISA-STIG-RHEL-08-010830
-  - NIST-800-171-3.1.12
+  - NIST-800-171-03.15.01
   - NIST-800-53-AC-17(a)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-CM-7(a)
@@ -4377,7 +4731,6 @@
   tags:
   - CCE-80904-6
   - DISA-STIG-RHEL-08-010500
-  - NIST-800-171-3.1.12
   - NIST-800-53-AC-17(a)
   - NIST-800-53-AC-6
   - NIST-800-53-CM-6(a)
@@ -4431,7 +4784,6 @@
   - CCE-80905-3
   - CJIS-5.5.6
   - DISA-STIG-RHEL-08-010040
-  - NIST-800-171-3.1.9
   - NIST-800-53-AC-17(a)
   - NIST-800-53-AC-8(a)
   - NIST-800-53-AC-8(c)
@@ -4462,7 +4814,43 @@
   - CCE-80825-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030601
-  - NIST-800-171-3.3.1
+  - NIST-800-171-03.03.03
+  - NIST-800-53-AC-17(1)
+  - NIST-800-53-AU-10
+  - NIST-800-53-AU-14(1)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-IR-5(1)
+  - PCI-DSS-Req-10.3
+  - PCI-DSSv4-10.7
+  - PCI-DSSv4-10.7.2
+  - grub2_audit_argument
+  - low_disruption
+  - low_severity
+  - medium_complexity
+  - reboot_required
+  - restrict_strategy
+
+- name: Add audit argument to an empty or missing GRUB_CMDLINE_LINUX in /etc/default/grub
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    regexp: ^\s*GRUB_CMDLINE_LINUX=\s*"?\s*"?\s*$
+    line: GRUB_CMDLINE_LINUX="audit=1"
+  when:
+  - DISA_STIG_RHEL_08_030601 | bool
+  - grub2_audit_argument | bool
+  - low_disruption | bool
+  - low_severity | bool
+  - medium_complexity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"grub2-common" in ansible_facts.packages'
+  - (etc_default_grub['content'] | b64decode) is not search('(?m)^[ \t]*GRUB_CMDLINE_LINUX=[ \t]*"?[ \t]*[^"\s]')
+  tags:
+  - CCE-80825-3
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-08-030601
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-17(1)
   - NIST-800-53-AU-10
   - NIST-800-53-AU-14(1)
@@ -4498,7 +4886,7 @@
   - CCE-80825-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030601
-  - NIST-800-171-3.3.1
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-17(1)
   - NIST-800-53-AU-10
   - NIST-800-53-AU-14(1)
@@ -4516,6 +4904,7 @@
 
 - name: Update grub defaults and the bootloader menu
   ansible.builtin.command: /sbin/grubby --update-kernel=ALL --args="audit=1"
+  changed_when: true
   when:
   - DISA_STIG_RHEL_08_030601 | bool
   - grub2_audit_argument | bool
@@ -4531,7 +4920,7 @@
   - CCE-80825-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030601
-  - NIST-800-171-3.3.1
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-17(1)
   - NIST-800-53-AU-10
   - NIST-800-53-AU-14(1)
@@ -4564,6 +4953,37 @@
   tags:
   - CCE-80943-4
   - DISA-STIG-RHEL-08-030602
+  - NIST-800-171-03.03.01
+  - NIST-800-53-CM-6(a)
+  - PCI-DSSv4-10.7
+  - PCI-DSSv4-10.7.2
+  - grub2_audit_backlog_limit_argument
+  - low_disruption
+  - low_severity
+  - medium_complexity
+  - reboot_required
+  - restrict_strategy
+
+- name: Add audit_backlog_limit argument to an empty or missing GRUB_CMDLINE_LINUX in /etc/default/grub
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    regexp: ^\s*GRUB_CMDLINE_LINUX=\s*"?\s*"?\s*$
+    line: GRUB_CMDLINE_LINUX="audit_backlog_limit={{ var_audit_backlog_limit }}"
+  when:
+  - DISA_STIG_RHEL_08_030602 | bool
+  - grub2_audit_backlog_limit_argument | bool
+  - low_disruption | bool
+  - low_severity | bool
+  - medium_complexity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"grub2-common" in ansible_facts.packages'
+  - (etc_default_grub['content'] | b64decode) is not search('(?m)^[ \t]*GRUB_CMDLINE_LINUX=[ \t]*"?[ \t]*[^"\s]')
+  tags:
+  - CCE-80943-4
+  - DISA-STIG-RHEL-08-030602
+  - NIST-800-171-03.03.01
   - NIST-800-53-CM-6(a)
   - PCI-DSSv4-10.7
   - PCI-DSSv4-10.7.2
@@ -4593,6 +5013,7 @@
   tags:
   - CCE-80943-4
   - DISA-STIG-RHEL-08-030602
+  - NIST-800-171-03.03.01
   - NIST-800-53-CM-6(a)
   - PCI-DSSv4-10.7
   - PCI-DSSv4-10.7.2
@@ -4605,6 +5026,7 @@
 
 - name: Update grub defaults and the bootloader menu
   ansible.builtin.command: /sbin/grubby --update-kernel=ALL --args="audit_backlog_limit={{ var_audit_backlog_limit }}"
+  changed_when: true
   when:
   - DISA_STIG_RHEL_08_030602 | bool
   - grub2_audit_backlog_limit_argument | bool
@@ -4620,6 +5042,7 @@
   tags:
   - CCE-80943-4
   - DISA-STIG-RHEL-08-030602
+  - NIST-800-171-03.03.01
   - NIST-800-53-CM-6(a)
   - PCI-DSSv4-10.7
   - PCI-DSSv4-10.7.2
@@ -4649,8 +5072,56 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
+  - NIST-800-53-AC-6(9)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5.2
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.2
+  - audit_rules_immutable
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - reboot_required
+  - restrict_strategy
+
+- name: Make the auditd Configuration Immutable - Remove any -e option from the other Audit rules files so it cannot override
+    -e 2
+  ansible.builtin.lineinfile:
+    path: '{{ item }}'
+    regexp: ^\s*-e\s+.*$
+    state: absent
+  loop: '{{ find_rules_d.files | map(attribute=''path'') | reject(''equalto'', ''/etc/audit/rules.d/immutable.rules'') | list
+    }}'
+  when:
+  - DISA_STIG_RHEL_08_030121 | bool
+  - audit_rules_immutable | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-80708-1
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-08-030121
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4684,8 +5155,14 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4718,8 +5195,14 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4732,10 +5215,13 @@
   - reboot_required
   - restrict_strategy
 
-- name: Make the auditd Configuration Immutable - Check if -e 2 is already correctly set in target files
+- name: Make the auditd Configuration Immutable - Check if -e 2 is already the only -e option and the last directive in target
+    files
   ansible.builtin.set_fact:
     immutable_correctly_set: "{{\n  audit_files_content.results\n  | selectattr('content', 'defined')\n  | map(attribute='content')\n\
-      \  | map('b64decode')\n  | select('search', '^-e 2$', multiline=True)\n  | list\n  | length == 2\n}}"
+      \  | map('b64decode')\n  | select('regex', '^[ \\t]*-e[ \\t]+2[ \\t]*(?:\\n[ \\t]*(?:#[^\\n]*)?)*\\n?\\Z', multiline=True)\n\
+      \  | map('regex_findall', '^[ \\t]*-e[ \\t]+', multiline=True)\n  | map('length')\n  | select('equalto', 1)\n  | list\n\
+      \  | length == 2\n}}"
   when:
   - DISA_STIG_RHEL_08_030121 | bool
   - audit_rules_immutable | bool
@@ -4750,8 +5236,14 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4764,12 +5256,14 @@
   - reboot_required
   - restrict_strategy
 
-- name: Make the auditd Configuration Immutable - Remove any existing -e option from all Audit config files
+- name: Make the auditd Configuration Immutable - Remove any existing -e option from the target Audit config files
   ansible.builtin.lineinfile:
     path: '{{ item }}'
     regexp: ^\s*-e\s+.*$
     state: absent
-  loop: '{{ find_rules_d.files | map(attribute=''path'') | list + [''/etc/audit/audit.rules''] }}'
+  loop:
+  - /etc/audit/audit.rules
+  - /etc/audit/rules.d/immutable.rules
   when:
   - DISA_STIG_RHEL_08_030121 | bool
   - audit_rules_immutable | bool
@@ -4785,8 +5279,14 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4822,8 +5322,14 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4836,12 +5342,12 @@
   - reboot_required
   - restrict_strategy
 
-- name: Make the auditd Configuration Immutable - Add Audit -e 2 option to make rules immutable
+- name: Make the auditd Configuration Immutable - Add Audit -e 2 option as the last line to make rules immutable
   ansible.builtin.lineinfile:
     path: '{{ item }}'
     create: true
     line: -e 2
-    regexp: ^\s*-e\s+.*$
+    insertafter: EOF
     mode: g-rwx,o-rwx
   loop:
   - /etc/audit/audit.rules
@@ -4861,8 +5367,14 @@
   - CCE-80708-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030121
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.4.3
+  - NIST-800-171-03.01.02
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-172-03.01.01E
+  - NIST-800-172-03.01.09E
+  - NIST-800-172-03.01.11E
+  - NIST-800-172-03.03.01E
+  - NIST-800-172-03.03.03E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.2
@@ -4894,7 +5406,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -4928,7 +5440,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -4961,7 +5473,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -4993,7 +5505,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -5026,7 +5538,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -5059,7 +5571,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -5093,7 +5605,7 @@
   tags:
   - CCE-80721-4
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.8
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -5126,7 +5638,9 @@
   - CCE-80722-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030302
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5250,7 +5764,9 @@
   - CCE-80722-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030302
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5375,7 +5891,9 @@
   - CCE-80722-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030302
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
+  - NIST-800-171-03.04.02
+  - NIST-800-172-03.04.02E
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5408,7 +5926,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5535,7 +6053,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5663,7 +6181,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5697,7 +6215,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5732,7 +6250,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5766,7 +6284,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5799,7 +6317,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5833,7 +6351,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5867,7 +6385,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5902,7 +6420,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5936,7 +6454,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -5971,7 +6489,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6005,7 +6523,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6038,7 +6556,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6072,7 +6590,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6106,7 +6624,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6141,7 +6659,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6175,7 +6693,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6210,7 +6728,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6244,7 +6762,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6277,7 +6795,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6311,7 +6829,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6345,7 +6863,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6380,7 +6898,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6414,7 +6932,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6449,7 +6967,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6483,7 +7001,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6516,7 +7034,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6550,7 +7068,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6584,7 +7102,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6619,7 +7137,7 @@
   tags:
   - CCE-80723-0
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -6652,6 +7170,7 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6683,6 +7202,7 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6713,6 +7233,7 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6743,6 +7264,7 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6773,6 +7295,7 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6803,6 +7326,7 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6834,6 +7358,7 @@
   - find_existing_watch_audit_rules.matched is defined and find_existing_watch_audit_rules.matched == 0
   tags:
   - CCE-86196-3
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6864,6 +7389,7 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6895,6 +7421,7 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6925,6 +7452,7 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6955,6 +7483,7 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -6985,6 +7514,7 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7015,6 +7545,7 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7046,6 +7577,7 @@
   - find_existing_watch_audit_rules.matched is defined and find_existing_watch_audit_rules.matched == 0
   tags:
   - CCE-86199-7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7076,6 +7608,7 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7107,6 +7640,7 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7137,6 +7671,7 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7167,6 +7702,7 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7197,6 +7733,7 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7227,6 +7764,7 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7258,6 +7796,7 @@
   - find_existing_watch_audit_rules.matched is defined and find_existing_watch_audit_rules.matched == 0
   tags:
   - CCE-86204-5
+  - NIST-800-171-03.03.02
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-12.1(iv)
   - PCI-DSSv4-10.2
@@ -7288,7 +7827,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7326,7 +7866,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7362,7 +7903,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7400,7 +7942,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7437,7 +7980,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7473,7 +8017,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7510,7 +8055,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7546,7 +8092,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7584,7 +8131,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7620,7 +8168,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7658,7 +8207,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7695,7 +8245,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7731,7 +8282,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7768,7 +8320,8 @@
   tags:
   - CCE-80743-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(7)(b)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7802,8 +8355,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80744-6
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.3.4
   - NIST-800-53-AU-5(b)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-24
@@ -7831,8 +8382,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80744-6
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.3.4
   - NIST-800-53-AU-5(b)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-24
@@ -7863,8 +8412,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80744-6
-  - NIST-800-171-3.3.1
-  - NIST-800-171-3.3.4
   - NIST-800-53-AU-5(b)
   - NIST-800-53-CM-6(a)
   - NIST-800-53-SC-24
@@ -7896,7 +8443,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7935,7 +8483,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -7973,7 +8522,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8010,7 +8560,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8048,7 +8599,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8086,7 +8638,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8125,7 +8678,8 @@
   - CCE-80758-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030170
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8163,7 +8717,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8202,7 +8757,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8240,7 +8796,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8277,7 +8834,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8315,7 +8873,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8353,7 +8912,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8392,7 +8952,8 @@
   - CCE-80759-4
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030160
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8430,7 +8991,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8469,7 +9031,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8507,7 +9070,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8545,7 +9109,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8584,7 +9149,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8622,7 +9188,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8662,7 +9229,8 @@
   - CCE-80760-2
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030140
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8700,7 +9268,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8739,7 +9308,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8777,7 +9347,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8814,7 +9385,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8852,7 +9424,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8890,7 +9463,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8929,7 +9503,8 @@
   - CCE-80761-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030150
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -8967,7 +9542,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9006,7 +9582,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9044,7 +9621,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9081,7 +9659,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9119,7 +9698,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9157,7 +9737,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9196,7 +9777,8 @@
   - CCE-80762-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030130
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -9233,7 +9815,8 @@
   - CCE-80685-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9362,7 +9945,8 @@
   - CCE-80685-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9492,7 +10076,8 @@
   - CCE-80685-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9526,7 +10111,8 @@
   - CCE-80686-9
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9657,7 +10243,8 @@
   - CCE-80686-9
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9789,7 +10376,8 @@
   - CCE-80686-9
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9822,7 +10410,8 @@
   - CCE-80687-7
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -9950,7 +10539,8 @@
   - CCE-80687-7
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10079,7 +10669,8 @@
   - CCE-80687-7
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10112,7 +10703,8 @@
   - CCE-80688-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10240,7 +10832,8 @@
   - CCE-80688-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10369,7 +10962,8 @@
   - CCE-80688-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030490
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10402,7 +10996,8 @@
   - CCE-80689-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10532,7 +11127,8 @@
   - CCE-80689-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10663,7 +11259,8 @@
   - CCE-80689-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10696,7 +11293,8 @@
   - CCE-80690-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10826,7 +11424,8 @@
   - CCE-80690-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10957,7 +11556,8 @@
   - CCE-80690-1
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -10990,7 +11590,8 @@
   - CCE-80691-9
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -11228,7 +11829,8 @@
   - CCE-80691-9
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -11467,7 +12069,8 @@
   - CCE-80691-9
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -11500,7 +12103,8 @@
   - CCE-80692-7
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -11738,7 +12342,8 @@
   - CCE-80692-7
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -11977,7 +12582,8 @@
   - CCE-80692-7
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12011,7 +12617,8 @@
   - CCE-80693-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12142,7 +12749,8 @@
   - CCE-80693-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12274,7 +12882,8 @@
   - CCE-80693-5
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030480
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12307,7 +12916,8 @@
   - CCE-80694-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12545,7 +13155,8 @@
   - CCE-80694-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12784,7 +13395,8 @@
   - CCE-80694-3
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -12817,7 +13429,8 @@
   - CCE-80695-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -13055,7 +13668,8 @@
   - CCE-80695-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -13294,7 +13908,8 @@
   - CCE-80695-0
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -13327,7 +13942,8 @@
   - CCE-80696-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -13565,7 +14181,8 @@
   - CCE-80696-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -13804,7 +14421,8 @@
   - CCE-80696-8
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -13837,7 +14455,8 @@
   - CCE-80697-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -14075,7 +14694,8 @@
   - CCE-80697-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -14314,7 +14934,8 @@
   - CCE-80697-6
   - CJIS-5.4.1.1
   - DISA-STIG-RHEL-08-030200
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -14435,7 +15056,8 @@
   tags:
   - CCE-80698-4
   - DISA-STIG-RHEL-08-030260
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.01
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -14554,7 +15176,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80699-2
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -14675,7 +15296,6 @@
   tags:
   - CCE-80700-8
   - DISA-STIG-RHEL-08-030313
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -14797,7 +15417,6 @@
   tags:
   - CCE-80701-6
   - DISA-STIG-RHEL-08-030316
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -14828,7 +15447,7 @@
   tags:
   - CCE-80703-2
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -14963,7 +15582,7 @@
   tags:
   - CCE-80703-2
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15099,7 +15718,7 @@
   tags:
   - CCE-80703-2
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15132,7 +15751,7 @@
   tags:
   - CCE-80704-0
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15266,7 +15885,7 @@
   tags:
   - CCE-80704-0
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15401,7 +16020,7 @@
   tags:
   - CCE-80704-0
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15435,7 +16054,6 @@
   tags:
   - CCE-80705-7
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15570,7 +16188,6 @@
   tags:
   - CCE-80705-7
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15706,7 +16323,6 @@
   tags:
   - CCE-80705-7
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15740,7 +16356,7 @@
   tags:
   - CCE-80706-5
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -15875,7 +16491,7 @@
   tags:
   - CCE-80706-5
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16011,7 +16627,7 @@
   tags:
   - CCE-80706-5
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16044,7 +16660,7 @@
   tags:
   - CCE-80707-3
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16178,7 +16794,7 @@
   tags:
   - CCE-80707-3
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16313,7 +16929,7 @@
   tags:
   - CCE-80707-3
   - DISA-STIG-RHEL-08-030361
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16347,7 +16963,8 @@
   tags:
   - CCE-80751-1
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16482,7 +17099,8 @@
   tags:
   - CCE-80751-1
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16618,7 +17236,8 @@
   tags:
   - CCE-80751-1
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16753,7 +17372,8 @@
   tags:
   - CCE-80751-1
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16889,7 +17509,8 @@
   tags:
   - CCE-80751-1
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -16920,7 +17541,8 @@
   tags:
   - CCE-80752-9
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17054,7 +17676,8 @@
   tags:
   - CCE-80752-9
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17189,7 +17812,8 @@
   tags:
   - CCE-80752-9
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17323,7 +17947,8 @@
   tags:
   - CCE-80752-9
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17458,7 +18083,8 @@
   tags:
   - CCE-80752-9
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17490,7 +18116,8 @@
   tags:
   - CCE-80753-7
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17625,7 +18252,8 @@
   tags:
   - CCE-80753-7
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17761,7 +18389,8 @@
   tags:
   - CCE-80753-7
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -17896,7 +18525,8 @@
   tags:
   - CCE-80753-7
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18032,7 +18662,8 @@
   tags:
   - CCE-80753-7
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18063,7 +18694,6 @@
   tags:
   - CCE-80755-2
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18197,7 +18827,6 @@
   tags:
   - CCE-80755-2
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18332,7 +18961,6 @@
   tags:
   - CCE-80755-2
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18466,7 +19094,6 @@
   tags:
   - CCE-80755-2
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18601,7 +19228,6 @@
   tags:
   - CCE-80755-2
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18632,7 +19258,8 @@
   tags:
   - CCE-80754-5
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18766,7 +19393,8 @@
   tags:
   - CCE-80754-5
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -18901,7 +19529,8 @@
   tags:
   - CCE-80754-5
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19035,7 +19664,8 @@
   tags:
   - CCE-80754-5
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19170,7 +19800,8 @@
   tags:
   - CCE-80754-5
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19201,7 +19832,8 @@
   tags:
   - CCE-80756-0
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19335,7 +19967,8 @@
   tags:
   - CCE-80756-0
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19470,7 +20103,8 @@
   tags:
   - CCE-80756-0
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19604,7 +20238,8 @@
   tags:
   - CCE-80756-0
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19739,7 +20374,8 @@
   tags:
   - CCE-80756-0
   - DISA-STIG-RHEL-08-030420
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
   - NIST-800-53-CM-6(a)
@@ -19771,7 +20407,8 @@
   tags:
   - CCE-80711-5
   - DISA-STIG-RHEL-08-030390
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -19902,7 +20539,8 @@
   tags:
   - CCE-80711-5
   - DISA-STIG-RHEL-08-030390
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20034,7 +20672,8 @@
   tags:
   - CCE-80711-5
   - DISA-STIG-RHEL-08-030390
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20066,7 +20705,8 @@
   tags:
   - CCE-80713-1
   - DISA-STIG-RHEL-08-030360
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20197,7 +20837,8 @@
   tags:
   - CCE-80713-1
   - DISA-STIG-RHEL-08-030360
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20329,7 +20970,8 @@
   tags:
   - CCE-80713-1
   - DISA-STIG-RHEL-08-030360
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20362,7 +21004,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20399,7 +21042,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20435,7 +21079,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20470,7 +21115,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20507,7 +21153,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20543,7 +21190,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20581,7 +21229,8 @@
   tags:
   - CCE-80718-0
   - DISA-STIG-RHEL-08-030590
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20617,7 +21266,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20654,7 +21304,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20690,7 +21341,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20725,7 +21377,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20761,7 +21414,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20797,7 +21451,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20834,7 +21489,8 @@
   tags:
   - CCE-80719-8
   - DISA-STIG-RHEL-08-030600
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
+  - NIST-800-171-03.03.03
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20868,7 +21524,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20903,7 +21558,6 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20937,7 +21591,6 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -20970,7 +21623,6 @@
     find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -21004,7 +21656,6 @@
   - find_existing_watch_rules_d.matched is defined and find_existing_watch_rules_d.matched == 0
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -21038,7 +21689,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -21073,7 +21723,6 @@
   - find_existing_watch_audit_rules.matched is defined and find_existing_watch_audit_rules.matched == 0
   tags:
   - CCE-80720-6
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -21197,7 +21846,6 @@
   tags:
   - CCE-80725-5
   - DISA-STIG-RHEL-08-030250
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -21318,7 +21966,6 @@
   tags:
   - CCE-80726-3
   - DISA-STIG-RHEL-08-030410
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -21439,7 +22086,6 @@
   tags:
   - CCE-80727-1
   - DISA-STIG-RHEL-08-030400
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -21559,7 +22205,6 @@
   tags:
   - CCE-80728-9
   - DISA-STIG-RHEL-08-030370
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -21680,7 +22325,6 @@
   tags:
   - CCE-80729-7
   - DISA-STIG-RHEL-08-030350
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -21803,7 +22447,6 @@
   tags:
   - CCE-80730-5
   - DISA-STIG-RHEL-08-030340
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -21923,7 +22566,6 @@
   tags:
   - CCE-80731-3
   - DISA-STIG-RHEL-08-030290
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
@@ -22046,7 +22688,6 @@
   tags:
   - CCE-80732-1
   - DISA-STIG-RHEL-08-030311
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22168,7 +22809,6 @@
   tags:
   - CCE-80733-9
   - DISA-STIG-RHEL-08-030312
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22290,7 +22930,6 @@
   tags:
   - CCE-80735-4
   - DISA-STIG-RHEL-08-030320
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22410,7 +23049,6 @@
   tags:
   - CCE-80736-2
   - DISA-STIG-RHEL-08-030190
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22530,7 +23168,6 @@
   tags:
   - CCE-80737-0
   - DISA-STIG-RHEL-08-030550
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22648,7 +23285,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80738-8
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22768,7 +23404,6 @@
   tags:
   - CCE-80739-6
   - DISA-STIG-RHEL-08-030301
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -22890,7 +23525,6 @@
   tags:
   - CCE-80740-4
   - DISA-STIG-RHEL-08-030317
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-2(4)
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(a)
@@ -23019,7 +23653,6 @@
   tags:
   - CCE-80741-2
   - DISA-STIG-RHEL-08-030315
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23048,7 +23681,7 @@
   tags:
   - CCE-80745-3
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23175,7 +23808,7 @@
   tags:
   - CCE-80745-3
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23302,7 +23935,7 @@
   tags:
   - CCE-80745-3
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23334,7 +23967,7 @@
   tags:
   - CCE-80746-1
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23455,7 +24088,7 @@
   tags:
   - CCE-80746-1
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23577,7 +24210,7 @@
   tags:
   - CCE-80746-1
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23609,7 +24242,7 @@
   tags:
   - CCE-80747-9
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23736,7 +24369,7 @@
   tags:
   - CCE-80747-9
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23864,7 +24497,7 @@
   tags:
   - CCE-80747-9
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -23992,7 +24625,6 @@
   tags:
   - CCE-80748-7
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24025,7 +24657,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24059,7 +24691,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24093,7 +24725,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24126,7 +24758,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24160,7 +24792,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24193,7 +24825,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24228,7 +24860,7 @@
   tags:
   - CCE-80749-5
   - CJIS-5.4.1.1
-  - NIST-800-171-3.1.7
+  - NIST-800-171-03.03.02
   - NIST-800-53-AC-6(9)
   - NIST-800-53-AU-12(c)
   - NIST-800-53-AU-2(d)
@@ -24262,7 +24894,6 @@
   tags:
   - CCE-80677-8
   - CJIS-5.4.1.1
-  - NIST-800-171-3.3.1
   - NIST-800-53-AU-4(1)
   - NIST-800-53-CM-6(a)
   - PCI-DSS-Req-10.5.3
@@ -24294,7 +24925,6 @@
   - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-80680-2
-  - NIST-800-171-3.3.1
   - NIST-800-53-AU-11
   - NIST-800-53-CM-6(a)
   - auditd_data_retention_flush
